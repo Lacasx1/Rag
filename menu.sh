@@ -11,6 +11,7 @@ BYPASS_DIR="/opt/mpro"
 LEGACY_MULTIPROTOCOL_FLAG="${BYPASS_DIR}/multiprotocol.enabled"
 SYSTEMD_DIR="/etc/systemd/system"
 LANGUAGE_FILE="${BYPASS_DIR}/language"
+HCR_PORT_FILE="${BYPASS_DIR}/hcr.port"
 HCR_PORT="8880"
 HCR_SERVICE="hcr-8880.service"
 HCR_SSH_TARGET="127.0.0.1:22"
@@ -23,9 +24,16 @@ HCR_MAX_CONNECTIONS="4096"
 HCR_MAX_SESSIONS="128"
 HCR_MAX_SESSIONS_PER_IP="64"
 HCR_BINARY_CANDIDATES=("${BYPASS_DIR}/hcr-server" "/opt/hcr-server/hcr-server" "/usr/local/bin/hcr-server" "/usr/bin/hcr-server")
-# O pacote é servido pelo próprio repositório CT40-77/Rag; não usar mirror externo.
-HCR_SOURCE_URL="https://raw.githubusercontent.com/CT40-77/Rag/main/assets/hcr-server-linux-amd64.tar.gz"
+# O pacote é servido pelo próprio repositório Lacasx1/Rag; não usar mirror externo.
+HCR_SOURCE_URL="https://raw.githubusercontent.com/Lacasx1/Rag/main/assets/hcr-server-linux-amd64.tar.gz"
 HCR_SOURCE_SHA256="f0ea868244b9504bae0b3d157d2c6499e572e0b77504c0b79449445b5ad93741"
+if [[ -r "$HCR_PORT_FILE" ]]; then
+    SAVED_HCR_PORT=$(tr -d '[:space:]' < "$HCR_PORT_FILE")
+    if [[ "$SAVED_HCR_PORT" =~ ^[0-9]+$ ]] && (( SAVED_HCR_PORT >= 1 && SAVED_HCR_PORT <= 65535 )); then
+        HCR_PORT="$SAVED_HCR_PORT"
+    fi
+fi
+HCR_SERVICE="hcr-${HCR_PORT}.service"
 
 # Cores
 RED='\033[0;31m'
@@ -335,7 +343,7 @@ show_active_ports() {
             fi
         fi
     done
-    systemctl is-active --quiet "hcr-8880.service" 2>/dev/null && HCR_ACTIVE=true
+    systemctl is-active --quiet "$HCR_SERVICE" 2>/dev/null && HCR_ACTIVE=true
 
     local ports_str=""
     if [ -n "$ACTIVE" ]; then
@@ -348,7 +356,7 @@ show_active_ports() {
         ports_str="${ports_str}${ports_str:+ }${AQUA}INTEGRADO${NC}"
     fi
     if [ "$HCR_ACTIVE" = true ]; then
-        ports_str="${ports_str}${ports_str:+ }${AQUA}HCR:8880${NC}"
+        ports_str="${ports_str}${ports_str:+ }${AQUA}HCR:${HCR_PORT}${NC}"
     fi
     if [ -z "$ports_str" ]; then
         ports_str="${RED}$( [[ "$LANGUAGE" == "en" ]] && echo none || [[ "$LANGUAGE" == "es" ]] && echo ninguno || echo nenhuma )${NC}"
@@ -483,7 +491,7 @@ hcr_install_binary() {
     local DEST="${BYPASS_DIR}/hcr-server" TMP="" MAGIC="" SOURCE="${HCR_SOURCE_URL}"
     local PAYLOAD="" EXTRACT_DIR="" MEMBER=""
     if [[ -z "$SOURCE" ]]; then
-        echo -e "${RED}Download automático indisponível: origem do pacote HCR do CT40-77/Rag não configurada.${NC}" >&2
+        echo -e "${RED}Download automático indisponível: origem do pacote HCR do Lacasx1/Rag não configurada.${NC}" >&2
         echo "Instale o binário manualmente em ${DEST}." >&2
         return 1
     fi
@@ -519,7 +527,7 @@ hcr_install_binary() {
 
     if ! printf '%s  %s\n' "$HCR_SOURCE_SHA256" "$TMP" | sha256sum -c --status; then
         rm -f -- "$TMP"
-        echo -e "${RED}O pacote HCR não corresponde ao SHA-256 fixado para CT40-77/Rag; instalação cancelada.${NC}" >&2
+        echo -e "${RED}O pacote HCR não corresponde ao SHA-256 fixado para Lacasx1/Rag; instalação cancelada.${NC}" >&2
         return 1
     fi
 
@@ -588,7 +596,7 @@ hcr_ensure_binary() {
         return 1
     fi
     if [[ -z "$HCR_SOURCE_URL" ]]; then
-        echo "A origem do pacote HCR do CT40-77/Rag não está configurada." >&2
+        echo "A origem do pacote HCR do Lacasx1/Rag não está configurada." >&2
         echo "Instale o binário manualmente em ${BYPASS_DIR}/hcr-server." >&2
         return 1
     fi
@@ -741,6 +749,22 @@ hcr_apply_capacity_tuning() {
 
 hcr_port_busy() {
     ss -lntH 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]$1$"
+}
+
+hcr_select_port() {
+    local SELECTED=""
+    while true; do
+        read -r -p "Porta do HCR (Enter para manter [${HCR_PORT}]): " SELECTED
+        [[ -z "$SELECTED" ]] && SELECTED="$HCR_PORT"
+        if [[ "$SELECTED" =~ ^[0-9]+$ ]] && (( SELECTED >= 1 && SELECTED <= 65535 )); then
+            HCR_PORT="$SELECTED"
+            HCR_SERVICE="hcr-${HCR_PORT}.service"
+            mkdir -p "$BYPASS_DIR" || return 1
+            printf '%s\n' "$HCR_PORT" > "$HCR_PORT_FILE" || return 1
+            return 0
+        fi
+        echo -e "${RED}Informe uma porta TCP entre 1 e 65535.${NC}"
+    done
 }
 
 hcr_restore_kernel_defaults() {
@@ -909,7 +933,7 @@ hcr_manage_binary() {
         [[ -n "$HCR_SOURCE_URL" ]] && echo "Fonte de atualização: ${HCR_SOURCE_URL}"
         echo ""
     elif [[ -z "$HCR_SOURCE_URL" ]]; then
-        echo "A origem do pacote HCR do CT40-77/Rag não está configurada."
+        echo "A origem do pacote HCR do Lacasx1/Rag não está configurada."
         echo "Instale o binário manualmente em ${BYPASS_DIR}/hcr-server."
         read -r -p "Enter para continuar..." _
         return 1
@@ -920,6 +944,11 @@ hcr_manage_binary() {
     fi
     if [[ "$EUID" -ne 0 ]]; then
         echo -e "${RED}Execute o menu como root para instalar o servidor HCR.${NC}"
+        read -r -p "Enter para continuar..." _
+        return 1
+    fi
+    if ! hcr_select_port; then
+        echo -e "${RED}Não foi possível salvar a porta escolhida para o HCR.${NC}"
         read -r -p "Enter para continuar..." _
         return 1
     fi
@@ -958,8 +987,22 @@ hcr_open_port() {
         read -r -p "Enter para continuar..." _
         return 1
     fi
+    if ! hcr_select_port; then
+        echo -e "${RED}Não foi possível salvar a porta escolhida para o HCR.${NC}"
+        read -r -p "Enter para continuar..." _
+        return 1
+    fi
+    PORT="$HCR_PORT"
+    SERVICE="$HCR_SERVICE"
+    SERVICE_FILE="${SYSTEMD_DIR}/${HCR_SERVICE}"
     if ! command -v systemctl >/dev/null 2>&1; then
         echo -e "${RED}systemctl não encontrado; não foi possível iniciar o HCR.${NC}"
+        read -r -p "Enter para continuar..." _
+        return 1
+    fi
+    if ! systemctl is-active --quiet "$SERVICE" 2>/dev/null &&
+        (systemctl is-active --quiet "proxy-${PORT}.service" 2>/dev/null || hcr_port_busy "$PORT"); then
+        echo -e "${RED}A porta ${PORT} já está em uso.${NC}"
         read -r -p "Enter para continuar..." _
         return 1
     fi
@@ -1018,12 +1061,6 @@ hcr_open_port() {
         fi
         read -r -p "Enter para continuar..." _
         return 0
-    fi
-
-    if systemctl is-active --quiet "proxy-${PORT}.service" 2>/dev/null || hcr_port_busy "$PORT"; then
-        echo -e "${RED}A porta ${PORT} já está em uso.${NC}"
-        read -r -p "Enter para continuar..." _
-        return 1
     fi
 
     ARGS=$(hcr_exec_args "$PORT" "$BINARY")
@@ -1976,7 +2013,7 @@ update_from_github() {
         return
     }
     if ! run_update_step "Baixando instalador do GitHub" curl -fsSL --connect-timeout 15 --max-time 60 \
-        "https://raw.githubusercontent.com/CT40-77/Rag/main/install.sh" \
+        "https://raw.githubusercontent.com/Lacasx1/Rag/main/install.sh" \
         -o "$UPDATE_SCRIPT"; then
         rm -f "$UPDATE_SCRIPT"
         echo -e "${RED}Falha ao baixar o instalador. Nada foi atualizado.${NC}"
@@ -1984,7 +2021,7 @@ update_from_github() {
         return
     fi
 
-    if ! run_update_step "Validando fonte do instalador" grep -q 'REPO_URL="https://github.com/CT40-77/Rag.git"' "$UPDATE_SCRIPT" || \
+    if ! run_update_step "Validando fonte do instalador" grep -q 'REPO_URL="https://github.com/Lacasx1/Rag.git"' "$UPDATE_SCRIPT" || \
         ! grep -q 'REPO_BRANCH="main"' "$UPDATE_SCRIPT"; then
         rm -f "$UPDATE_SCRIPT"
         echo -e "${RED}O arquivo baixado não passou na validação do repositório.${NC}"

@@ -21,7 +21,7 @@
 - A opção 1 foi alinhada ao protocolo do WZPRO: `101 Switching Protocols`, leitura de até 1024 bytes e `200 <status>`, com seleção de backend após 200 ms; os caminhos HCR e multiprotocolo permanecem separados e inalterados.
 - Reforçada a separação entre HCR e multiprotocolo: a tecla `H` usa exclusivamente `hcr-<porta>.enabled`, enquanto o dispatcher só é ativado pelo item numérico da opção 7. O binário também deixa explícito no log de inicialização quando o modo multiprotocolo está realmente ativo.
 - Quando HCR está ativo sem multiprotocolo, somente frames HCR são encaminhados ao backend oficial; o restante continua no protocolo da opção 1, sem ativar a opção 7 automaticamente.
-- A dependência da porta HCR usa `Requires=` e é reaplicada na inicialização do menu, mantendo as portas HCR vinculadas ao `hcr-8880.service` após reinícios.
+- A dependência da porta HCR usa `Requires=` e é reaplicada na inicialização do menu, mantendo as portas HCR vinculadas ao `hcr-<porta>.service` após reinícios.
 - A detecção de frames HCR fragmentados em redes móveis passou a aguardar até 8 segundos quando o multiprotocolo também está ativo.
 - O serviço HCR agora usa `-download-poll-timeout 30s`. O cliente HCR do APK envia keepalive a cada 20s; a margem adicional evita a corrida que interrompia uploads com `EOF`, mantendo a sessão para o retry da sequência.
 - HCR não captura mais TLS nem tráfego desconhecido quando ativado em uma porta multiprotocolo; somente frames HCR válidos são encaminhados ao servidor HCR.
@@ -31,7 +31,7 @@
 - O HCR passou a aceitar até 4096 conexões, 128 sessões e 64 sessões por origem, evitando que o upload multiconexão do Speedtest fique preso nos limites padrão.
 - A opção H usa encaminhamento direto quando o multiprotocolo está desligado; no modo combinado, o detector HCR aguarda cabeçalhos fragmentados por até 8 segundos.
 - O detector HCR agora roda antes do dispatcher multiprotocolo, fazendo 80, 8080 e demais portas com HCR ON usarem o mesmo caminho mesmo se existir um marcador antigo da opção 7.
-- Portas com HCR ON agora ficam vinculadas ao `hcr-8880.service` no systemd, e o proxy tenta reconectar ao backend por até 20 segundos quando o serviço reinicia.
+- Portas com HCR ON agora ficam vinculadas ao `hcr-<porta>.service` no systemd, e o proxy tenta reconectar ao backend por até 20 segundos quando o serviço reinicia.
 
 ## v3.9.3 - Estabilidade HCR em redes móveis
 
@@ -45,7 +45,7 @@
 - O submenu da opção 7 aceita `H` para abrir o seletor de suporte HCR nas portas Azpro ativas, sem criar nem fechar portas.
 - O suporte HCR tem marcador independente por porta; a tecla H não cria, remove nem altera o marcador do dispatcher multiprotocolo. Para rotear HCR, multiprotocolo precisa estar ON separadamente na mesma porta.
 - O dispatcher reconhece cabeçalhos HCR válidos de 62 bytes para os seis opcodes antes do roteamento comum — inclusive os códigos sobrepostos ao SOCKS4/5 — e os encaminha intactos ao servidor oficial em `127.0.0.1:8880`; quadros HCR parciais não são consumidos e TLS/preâmbulos desconhecidos também seguem ao HCR quando ON.
-- O menu só ativa o marcador HCR quando `hcr-8880.service` está ativo; HCR OFF preserva os encaminhamentos anteriores dos demais protocolos.
+- O menu só ativa o marcador HCR quando `hcr-<porta>.service` está ativo; HCR OFF preserva os encaminhamentos anteriores dos demais protocolos.
 
 ## v3.9.0 - Manter sessões HCR ativas
 
@@ -78,7 +78,7 @@
 ## v3.8.5 - HCR: persistência de sessão reaplicável
 
 ### Corrigido
-- O menu cria o drop-in `/etc/systemd/system/hcr-8880.service.d/20-azpro-persistence.conf` com timeout de sessão de 24 horas e intervalo de keep-alive, reaplicando a configuração também quando a unit HCR já existe.
+- O menu cria o drop-in `/etc/systemd/system/hcr-<porta>.service.d/20-azpro-persistence.conf` com timeout de sessão de 24 horas e intervalo de keep-alive, reaplicando a configuração também quando a unit HCR já existe.
 - Ao abrir o HCR que já está ativo, o menu recarrega a unit e reinicia uma única vez para carregar a configuração persistente, em vez de retornar sem aplicar a correção.
 - O serviço continua com `Restart=on-failure`, limites de arquivos/processos e tuning TCP do kernel.
 
@@ -120,14 +120,14 @@
 ## v3.7.0 - HCR com instalação automática
 
 ### Novo
-- **HCR INSTALAR / ATUALIZAR SERVIDOR** (opção 03 do submenu CONFIGURAR PORTAS): baixa o `hcr-server` oficial (Linux amd64), valida o ELF64 x86-64 antes de instalar, guarda backup do binário anterior em `/opt/mpro/hcr-server.bak.<data>` e reinicia o `hcr-8880.service` quando ele está ativo.
+- **HCR INSTALAR / ATUALIZAR SERVIDOR** (opção 03 do submenu CONFIGURAR PORTAS): baixa o `hcr-server` oficial (Linux amd64), valida o ELF64 x86-64 antes de instalar, guarda backup do binário anterior em `/opt/mpro/hcr-server.bak.<data>` e reinicia o `hcr-<porta>.service` quando ele está ativo.
 - Origem do binário configurável pela variável `HCR_SOURCE_URL`.
 
 ### Corrigido
 - **HCR ABRIR PORTA** não para mais no aviso "Servidor HCR oficial não instalado": o menu oferece baixar e instalar o binário na hora e, se a instalação for recusada, apenas mostra onde colocá-lo.
 - Argumentos do serviço: o menu detecta se o binário usa `-listen :8880 -target 127.0.0.1:22 -transport plain` ou `--port 8880 --transport plain` e tenta o formato alternativo se a porta não subir.
 - A abertura da porta agora confirma que a 8880 está realmente escutando e desfaz a unit se o serviço falhar, em vez de apenas habilitar o serviço.
-- Unit `hcr-8880.service` existente e parada: o menu pergunta se deve iniciá-la em vez de abortar.
+- Unit `hcr-<porta>.service` existente e parada: o menu pergunta se deve iniciá-la em vez de abortar.
 - Serviço HCR incluído nas listas de **REINICIAR PORTA** e **FECHAR PORTA**, no status ONLINE/OFFLINE e na desinstalação (unit e binário do Azpro).
 
 ## v3.6.0 - Latency Optimized for Low Latency Networks

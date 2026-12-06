@@ -1,5 +1,6 @@
 use anyhow::Result;
 use log::info;
+use std::fs;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -9,7 +10,8 @@ use tokio::time::{sleep, timeout, Duration};
 const HCR_BACKEND_CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const HCR_BACKEND_RETRY_DELAY: Duration = Duration::from_millis(500);
 const HCR_BACKEND_RETRIES: usize = 20;
-const HCR_BACKEND_ADDR: &str = "127.0.0.1:8880";
+const HCR_DEFAULT_BACKEND_PORT: u16 = 8880;
+const HCR_PORT_FILE: &str = "/opt/mpro/hcr.port";
 
 /// Handle TLS connections - passthrough to backend.
 pub async fn handle_tls(socket: TcpStream) -> Result<()> {
@@ -57,19 +59,29 @@ pub async fn handle_tls(socket: TcpStream) -> Result<()> {
 /// Encaminha o fluxo HCR intacto ao servidor oficial HCR em transporte plain.
 pub async fn handle_hcr(mut socket: TcpStream) -> Result<()> {
     crate::relay::tune_hcr_stream(&socket);
-    let mut hcr = connect_hcr_backend().await?;
+    let backend_addr = hcr_backend_addr();
+    let mut hcr = connect_hcr_backend(&backend_addr).await?;
     crate::relay::tune_hcr_stream(&hcr);
-    info!("HCR multiprotocolo -> servidor oficial {HCR_BACKEND_ADDR}");
+    info!("HCR multiprotocolo -> servidor oficial {backend_addr}");
     crate::relay::copy_bidirectional(&mut socket, &mut hcr).await?;
     Ok(())
 }
 
-async fn connect_hcr_backend() -> Result<TcpStream> {
+fn hcr_backend_addr() -> String {
+    let port = fs::read_to_string(HCR_PORT_FILE)
+        .ok()
+        .and_then(|value| value.trim().parse::<u16>().ok())
+        .filter(|port| *port > 0)
+        .unwrap_or(HCR_DEFAULT_BACKEND_PORT);
+    format!("127.0.0.1:{port}")
+}
+
+async fn connect_hcr_backend(backend_addr: &str) -> Result<TcpStream> {
     let mut last_error = None;
     for attempt in 0..HCR_BACKEND_RETRIES {
         match timeout(
             HCR_BACKEND_CONNECT_TIMEOUT,
-            TcpStream::connect(HCR_BACKEND_ADDR),
+            TcpStream::connect(backend_addr),
         )
         .await
         {
@@ -82,7 +94,7 @@ async fn connect_hcr_backend() -> Result<TcpStream> {
         }
     }
     Err(anyhow::anyhow!(
-        "servidor HCR indisponível em {HCR_BACKEND_ADDR} após {HCR_BACKEND_RETRIES} tentativas: {}",
+        "servidor HCR indisponível em {backend_addr} após {HCR_BACKEND_RETRIES} tentativas: {}",
         last_error.unwrap_or_else(|| "erro desconhecido".to_string())
     ))
 }
