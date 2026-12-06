@@ -1,7 +1,7 @@
 #!/bin/bash
 # Azpro Installer - Version v3
 
-REPO_URL="https://github.com/CT40-77/Rag.git"
+REPO_URL="https://github.com/Lacasx1/Rag.git"
 REPO_BRANCH="main"
 CMD_NAME="rag"
 TOTAL_STEPS=7
