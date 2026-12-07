@@ -875,7 +875,6 @@ hcr_write_unit() {
 [Unit]
 Description=HCR Server - Porta ${HCR_PORT} (plain)
 After=network.target
-Conflicts=proxy-${HCR_PORT}.service
 StartLimitIntervalSec=0
 
 [Service]
@@ -910,6 +909,15 @@ RestartSec=2
 TimeoutStopSec=10
 EOF
     systemctl daemon-reload >/dev/null 2>&1 || return 1
+}
+
+hcr_remove_proxy_conflict() {
+    local SERVICE_FILE="$1"
+    [[ -f "$SERVICE_FILE" ]] || return 0
+    if grep -Eq '^[[:space:]]*Conflicts=proxy-[0-9]+\.service[[:space:]]*$' "$SERVICE_FILE"; then
+        sed -i '/^[[:space:]]*Conflicts=proxy-[0-9][0-9]*\.service[[:space:]]*$/d' "$SERVICE_FILE" || return 1
+        systemctl daemon-reload >/dev/null 2>&1 || return 1
+    fi
 }
 
 hcr_manage_binary() {
@@ -997,6 +1005,11 @@ hcr_open_port() {
     SERVICE_FILE="${SYSTEMD_DIR}/${HCR_SERVICE}"
     if ! command -v systemctl >/dev/null 2>&1; then
         echo -e "${RED}systemctl não encontrado; não foi possível iniciar o HCR.${NC}"
+        read -r -p "Enter para continuar..." _
+        return 1
+    fi
+    if ! hcr_remove_proxy_conflict "$SERVICE_FILE"; then
+        echo -e "${RED}Não foi possível atualizar o isolamento da unit HCR.${NC}"
         read -r -p "Enter para continuar..." _
         return 1
     fi
@@ -1315,7 +1328,8 @@ configure_hcr_proxy_dependency() {
         mkdir -p "$DROPIN_DIR" || return 1
         cat > "$DROPIN_FILE" <<EOF
 [Unit]
-Requires=${HCR_SERVICE}
+# O HCR é um backend opcional; parar o HCR nunca pode parar o proxy da porta.
+Wants=${HCR_SERVICE}
 After=${HCR_SERVICE}
 EOF
     else
