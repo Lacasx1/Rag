@@ -405,7 +405,9 @@ create_xhttp_service() {
     local STATUS=$2
     local SSH_PORT=$3
     local SERVICE_FILE="${SYSTEMD_DIR}/proxy-${PORT}.service"
-    EXTRA_ARGS="-p ${PORT} -s ${STATUS} --ssh-port ${SSH_PORT}"
+    # O proxy-xhttp é o servidor HTTP/2 completo; STATUS fica preservado no
+    # menu para compatibilidade, mas o protocolo XHTTP usa headers próprios.
+    EXTRA_ARGS="--listen 0.0.0.0:${PORT} --target 127.0.0.1:${SSH_PORT} --tls-cert /opt/mpro/cert.pem --tls-key /opt/mpro/key.pem"
     cat > "$SERVICE_FILE" << EOF
 [Unit]
 Description=Mpro xHTTP + SSL Tunnel - Porta ${PORT}

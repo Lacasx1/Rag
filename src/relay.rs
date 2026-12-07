@@ -93,6 +93,15 @@ pub fn tune_tcp_stream(stream: &TcpStream) {
             &TCP_KEEPCNT as *const _ as *const libc::c_void,
             std::mem::size_of_val(&TCP_KEEPCNT) as libc::socklen_t,
         );
+        // Evita que uma conexão BHTTP persistente fique presa indefinidamente
+        // quando o caminho de rede morreu sem enviar FIN/RST.
+        let _ = libc::setsockopt(
+            fd,
+            libc::IPPROTO_TCP,
+            libc::TCP_USER_TIMEOUT,
+            &TCP_USER_TIMEOUT_MSECS as *const _ as *const libc::c_void,
+            std::mem::size_of_val(&TCP_USER_TIMEOUT_MSECS) as libc::socklen_t,
+        );
     }
 }
 

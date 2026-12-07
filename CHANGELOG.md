@@ -1,5 +1,13 @@
 # Mpro - Changelog
 
+## Integração XHTTP HTTP/2 e persistência BHTTP
+
+### Adicionado
+- O instalador compila o servidor XHTTP HTTP/2 baseado na implementação mais completa do pacote BTUN v1.0.44, com sessões GET/POST persistentes, retomada por SID, ACKs de download e timeout de sessão.
+- O binário Go é instalado como `/opt/mpro/proxy-xhttp`; o servidor mantém TLS com ALPN `h2`/`http/1.1` e encaminha para o SSH local configurado pelo menu.
+- O instalador inclui `golang-go` como dependência e o menu passa explicitamente certificado, chave TLS, porta de escuta e destino SSH ao XHTTP.
+- O relay BHTTP aplica `TCP_USER_TIMEOUT` também ao socket cliente, somando-se ao keepalive TCP e ao loop persistente para reduzir encerramentos silenciosos em redes móveis.
+
 ## Em desenvolvimento — BHTTP e Nova B independente por porta
 
 ### Adicionado

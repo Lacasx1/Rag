@@ -25,6 +25,8 @@ chmod +x install.sh
 ./install.sh
 ```
 
+O instalador também compila `xhttp-go`, baseado no servidor XHTTP do BTUN v1.0.44, e instala o resultado em `/opt/mpro/proxy-xhttp`. Esse servidor usa TLS com ALPN HTTP/2 (`h2`) e HTTP/1.1, sessões GET/POST persistentes, retomada por SID e ACKs de download. A dependência `golang-go` é instalada automaticamente quando necessário. O BHTTP mantém suas sessões persistentes e aplica keepalive TCP e `TCP_USER_TIMEOUT` para reduzir quedas silenciosas em redes móveis.
+
 ## Uso
 
 ```bash

@@ -4,7 +4,7 @@
 REPO_URL="https://github.com/Lacasx1/Rag.git"
 REPO_BRANCH="main"
 CMD_NAME="rag"
-TOTAL_STEPS=7
+TOTAL_STEPS=8
 
 CURRENT_STEP=0
 BUILD_DIR="/tmp/Mpro_build"
@@ -81,7 +81,7 @@ log_info "Iniciando instalação do Azpro v3.1.0 (🇧🇷)..."
 
 # --- Etapa 1 ---
 show_progress "Verificando dependências..."
-REQUIRED_PACKAGES=(curl build-essential git libssl-dev pkg-config openssl)
+REQUIRED_PACKAGES=(curl build-essential git libssl-dev pkg-config openssl golang-go)
 MISSING_PACKAGES=()
 for PACKAGE in "${REQUIRED_PACKAGES[@]}"; do
     if [ "$(dpkg-query -W -f='${db:Status-Status}' "$PACKAGE" 2>/dev/null || true)" != "installed" ]; then
@@ -117,6 +117,15 @@ if [ $? -ne 0 ]; then
     log_error "Falha na compilação. Veja logs acima."
 fi
 
+# XHTTP completo: HTTP/2 real, sessões GET/POST persistentes e retomada por SID.
+# O binário usa o mesmo caminho final que o menu já conhece.
+show_progress "Compilando XHTTP HTTP/2..."
+(cd "$BUILD_DIR/xhttp-go" && go build -trimpath -ldflags "-s -w" -o "$BUILD_DIR/proxy-xhttp" ./cmd/xhttp-server) > /tmp/mpro_xhttp_build.log 2>&1
+if [ $? -ne 0 ]; then
+    cat /tmp/mpro_xhttp_build.log
+    log_error "Falha na compilação do XHTTP HTTP/2. Veja logs acima."
+fi
+
 # --- Etapa 5 ---
 show_progress "Instalando binários..."
 mkdir -p /opt/mpro
@@ -147,6 +156,12 @@ chmod +x /opt/mpro/proxy
 
 if [ -f "$CARGO_TARGET_DIR/release/mpro-xhttp" ]; then
     cp -f "$CARGO_TARGET_DIR/release/mpro-xhttp" /opt/mpro/proxy-xhttp
+    chmod +x /opt/mpro/proxy-xhttp
+    ln -sf /opt/mpro/proxy-xhttp /usr/local/bin/mpro-xhttp
+fi
+
+if [ -f "$BUILD_DIR/proxy-xhttp" ]; then
+    cp -f "$BUILD_DIR/proxy-xhttp" /opt/mpro/proxy-xhttp
     chmod +x /opt/mpro/proxy-xhttp
     ln -sf /opt/mpro/proxy-xhttp /usr/local/bin/mpro-xhttp
 fi
