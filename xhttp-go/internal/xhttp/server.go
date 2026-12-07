@@ -358,7 +358,7 @@ type session struct {
 	downloadClosed bool
 	downloadErr    error
 
-	lastSeen atomic.Int64
+	lastSeen int64
 	close    sync.Once
 }
 
@@ -410,8 +410,13 @@ func (current *session) targetPending() bool {
 	}
 }
 
-func (current *session) touch()                  { current.lastSeen.Store(time.Now().UnixNano()) }
-func (current *session) lastActivity() time.Time { return time.Unix(0, current.lastSeen.Load()) }
+func (current *session) touch() {
+	atomic.StoreInt64(&current.lastSeen, time.Now().UnixNano())
+}
+
+func (current *session) lastActivity() time.Time {
+	return time.Unix(0, atomic.LoadInt64(&current.lastSeen))
+}
 
 func (current *session) signalDownloadLocked() {
 	close(current.downloadSignal)
