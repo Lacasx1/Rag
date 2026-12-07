@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/ioutil"
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,6 +31,8 @@ const (
 	maxUploadBody        = 4 << 20
 	maxDownloadFrame     = 4 << 20
 )
+
+var errSessionClosed = errors.New("xhttp session closed")
 
 type Config struct {
 	TargetAddress           string
@@ -65,7 +69,7 @@ func NewServer(config Config) *Server {
 		config.DeferredTargetDelay = time.Second
 	}
 	if config.Logger == nil {
-		config.Logger = log.Default()
+		config.Logger = log.New(os.Stderr, "", log.LstdFlags)
 	}
 	if config.DialTarget == nil {
 		dialer := net.Dialer{Timeout: config.DialTimeout, KeepAlive: 30 * time.Second}
@@ -102,7 +106,7 @@ func (server *Server) getSession(sid, targetAddress string, deferred bool) (*ses
 	defer server.mu.Unlock()
 	select {
 	case <-server.closed:
-		return nil, net.ErrClosed
+		return nil, errSessionClosed
 	default:
 	}
 	current := server.sessions[sid]
@@ -219,7 +223,7 @@ func (server *Server) handleUpload(writer http.ResponseWriter, request *http.Req
 		http.Error(writer, err.Error(), http.StatusBadRequest)
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(request.Body, maxUploadBody+1))
+	body, err := ioutil.ReadAll(io.LimitReader(request.Body, maxUploadBody+1))
 	if err != nil || len(body) > maxUploadBody {
 		http.Error(writer, "invalid xhttp upload body", http.StatusRequestEntityTooLarge)
 		return
@@ -381,7 +385,7 @@ func (current *session) open(address string, dial func(string) (net.Conn, error)
 			select {
 			case <-current.done:
 				_ = target.Close()
-				err = net.ErrClosed
+				err = errSessionClosed
 			default:
 			}
 		}
@@ -440,7 +444,7 @@ func (current *session) readTarget(target net.Conn) {
 		if err != nil {
 			current.downloadMu.Lock()
 			current.downloadClosed = true
-			if !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {
+			if !errors.Is(err, io.EOF) && !errors.Is(err, errSessionClosed) {
 				current.downloadErr = err
 			}
 			current.signalDownloadLocked()

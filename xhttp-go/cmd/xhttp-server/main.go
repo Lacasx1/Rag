@@ -84,7 +84,7 @@ func main() {
 		go func(current net.Listener) {
 			defer serveWait.Done()
 			if serveErr := httpServer.ServeTLS(current, *certificate, *privateKey); serveErr != nil &&
-				!errors.Is(serveErr, http.ErrServerClosed) && !errors.Is(serveErr, net.ErrClosed) {
+				!errors.Is(serveErr, http.ErrServerClosed) {
 				logger.Printf("listener stopped: %v", serveErr)
 			}
 		}(listener)
