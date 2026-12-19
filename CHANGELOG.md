@@ -6,6 +6,8 @@
 - O início/reinício agora verifica se o processo está realmente escutando na porta UDP configurada, além de mostrar o journal quando o serviço falha ou fica sem listener.
 - A opção 02 agora para, desabilita e remove diretamente `slowdns.service`, apaga o diretório do Slow DNS, as chaves, a configuração e o binário, em vez de deixar a instalação preservada pelo desinstalador oficial.
 - A porta padrão voltou para UDP `53`, conforme o pacote fornecido e o fluxo esperado pelo HTTP Custom; a porta de destino SSH continua sendo configurada separadamente.
+- Integrado o novo pacote Slow DNS específico para HTTP Custom, com tipos `TXT`, `NULL`, `ST`, `FT`, `RX` e `VX` em modo automático.
+- O menu grava a versão do pacote e atualiza automaticamente binários antigos quando o usuário instala ou reinicia pelo submenu.
 
 ## Correção de diagnóstico do Slow DNS
 

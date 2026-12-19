@@ -31,8 +31,9 @@ SLOWDNS_DIR="${BYPASS_DIR}/slowdns"
 SLOWDNS_INSTALLER="${SLOWDNS_DIR}/install.sh"
 SLOWDNS_BINARY="${SLOWDNS_DIR}/slowdns"
 SLOWDNS_SERVICE="slowdns.service"
+SLOWDNS_PACKAGE_MARKER="${SLOWDNS_DIR}/package.sha256"
 SLOWDNS_PACKAGE_URL="https://raw.githubusercontent.com/Lacasx1/Rag/main/assets/slowdns-linux-amd64.tar.gz"
-SLOWDNS_PACKAGE_SHA256="6aa42455cd142953270a342e3c24c9c946fdc4ef3cad1e5c02f27711ffc6ad41"
+SLOWDNS_PACKAGE_SHA256="a0799f9a3cfb9b5a7633af4d8c38dede50e89f0c33e2f5ad42b8c3ad1ae97895"
 if [[ -r "$HCR_PORT_FILE" ]]; then
     SAVED_HCR_PORT=$(tr -d '[:space:]' < "$HCR_PORT_FILE")
     if [[ "$SAVED_HCR_PORT" =~ ^[0-9]+$ ]] && (( SAVED_HCR_PORT >= 1 && SAVED_HCR_PORT <= 65535 )); then
@@ -1131,7 +1132,8 @@ slowdns_env_value() {
 slowdns_prepare_files() {
     local archive extract_dir
     mkdir -p "$SLOWDNS_DIR" || return 1
-    if [ ! -x "$SLOWDNS_BINARY" ] || [ ! -x "$SLOWDNS_INSTALLER" ]; then
+    if [ ! -x "$SLOWDNS_BINARY" ] || [ ! -x "$SLOWDNS_INSTALLER" ] ||
+        [ "$(cat "$SLOWDNS_PACKAGE_MARKER" 2>/dev/null)" != "$SLOWDNS_PACKAGE_SHA256" ]; then
         archive="$(mktemp /tmp/slowdns.XXXXXX.tar.gz)"
         extract_dir="$(mktemp -d /tmp/slowdns-extract.XXXXXX)"
         if ! curl -fsSL "$SLOWDNS_PACKAGE_URL" -o "$archive" ||
@@ -1149,6 +1151,9 @@ slowdns_prepare_files() {
         install -o root -g root -m 0755 "$extract_dir/slowdns" "$SLOWDNS_BINARY"
         install -o root -g root -m 0755 "$extract_dir/install.sh" "$SLOWDNS_INSTALLER"
         [ -f "$extract_dir/README.md" ] && install -o root -g root -m 0644 "$extract_dir/README.md" "${SLOWDNS_DIR}/README.md"
+        printf '%s\n' "$SLOWDNS_PACKAGE_SHA256" > "$SLOWDNS_PACKAGE_MARKER"
+        chown root:root "$SLOWDNS_PACKAGE_MARKER"
+        chmod 0644 "$SLOWDNS_PACKAGE_MARKER"
         rm -f "$archive"
         rm -rf "$extract_dir"
     fi
@@ -1229,12 +1234,8 @@ slowdns_install() {
     fi
     if [ -f "${SLOWDNS_DIR}/slowdns.env" ]; then
         echo -e "${YELLOW}Slow DNS já possui configuração salva.${NC}"
-		if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
-			echo -e "${AQUA}O serviço já está ativo.${NC}"
-		else
-			echo "Reiniciando com a configuração salva..."
-			slowdns_start || true
-        fi
+		echo "Reiniciando com a configuração salva e o pacote atualizado..."
+		slowdns_start || true
         read -r -p "Pressione Enter para continuar..." _
         return 0
     fi
