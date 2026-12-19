@@ -1,5 +1,11 @@
 # Mpro - Changelog
 
+## Correção de diagnóstico do Slow DNS
+
+### Corrigido
+- O menu agora diferencia Slow DNS instalado/inativo de não instalado, preservando as opções de informações, remoção e reinício.
+- Falhas ao iniciar o `slowdns.service` não são mais ocultadas; o menu mostra as últimas mensagens do journal para identificar conflito na porta UDP 53, domínio ou configuração do sistema.
+
 ## Slow DNS (DNSTT) na opção 1
 
 ### Adicionado

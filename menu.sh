@@ -1172,6 +1172,11 @@ slowdns_info() {
     box_line "DOMÍNIO NS: ${domain:-não configurado}"
     box_line "PORTA UDP: ${port:-não configurada}"
     box_line "DESTINO: ${upstream:-não configurado}"
+    if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+        box_line "SERVIÇO: ${GREEN}ATIVO${NC}"
+    else
+        box_line "SERVIÇO: ${RED}INATIVO${NC}"
+    fi
     box_bottom
     echo ""
     echo "CHAVE PÚBLICA:"
@@ -1184,6 +1189,22 @@ slowdns_info() {
     read -r -p "Pressione Enter para voltar..." _
 }
 
+slowdns_start() {
+    if [ ! -f "$SLOWDNS_INSTALLER" ] || [ ! -f "${SLOWDNS_DIR}/slowdns.env" ]; then
+        echo -e "${YELLOW}O Slow DNS ainda não foi configurado.${NC}"
+        return 1
+    fi
+    echo -e "${AQUA}Iniciando/reiniciando o serviço Slow DNS...${NC}"
+    if bash "$SLOWDNS_INSTALLER" install && systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+        echo -e "${GREEN}Slow DNS está ATIVO.${NC}"
+        return 0
+    fi
+    echo -e "${RED}O Slow DNS não conseguiu iniciar.${NC}"
+    echo "Últimas mensagens do serviço:"
+    journalctl -u "$SLOWDNS_SERVICE" -n 20 --no-pager 2>/dev/null || true
+    return 1
+}
+
 slowdns_install() {
     local port destination domain answer
     if ! slowdns_prepare_files; then
@@ -1192,11 +1213,11 @@ slowdns_install() {
     fi
     if [ -f "${SLOWDNS_DIR}/slowdns.env" ]; then
         echo -e "${YELLOW}Slow DNS já possui configuração salva.${NC}"
-        if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
-            echo -e "${AQUA}O serviço já está ativo.${NC}"
-        else
-            echo "Reiniciando com a configuração salva..."
-            bash "$SLOWDNS_INSTALLER" install || true
+		if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+			echo -e "${AQUA}O serviço já está ativo.${NC}"
+		else
+			echo "Reiniciando com a configuração salva..."
+			slowdns_start || true
         fi
         read -r -p "Pressione Enter para continuar..." _
         return 0
@@ -1213,13 +1234,18 @@ slowdns_install() {
     }
     read -r -p "DOMÍNIO NS: " domain
     [ -n "$domain" ] || { echo -e "${RED}Domínio NS obrigatório.${NC}"; read -r -p "Pressione Enter..." _; return 1; }
-    echo ""
-    echo -e "${AQUA}AGUARDE - INSTALANDO SLOW DNS${NC}"
+	echo ""
+	echo -e "${AQUA}AGUARDE - INSTALANDO SLOW DNS${NC}"
     if printf 'auto\n%s\n%s\n127.0.0.1:%s\n' "$port" "$domain" "$destination" | bash "$SLOWDNS_INSTALLER" install; then
-        echo -e "${GREEN}[✓] PORTA: ${port}${NC}"
-        echo -e "${GREEN}[✓] DESTINO: ${destination}${NC}"
-        echo -e "${GREEN}[✓] DOMÍNIO NS: ${domain}${NC}"
-        echo -e "${GREEN}SLOW DNS INSTALADO${NC}"
+        if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+            echo -e "${GREEN}[✓] PORTA: ${port}${NC}"
+            echo -e "${GREEN}[✓] DESTINO: ${destination}${NC}"
+            echo -e "${GREEN}[✓] DOMÍNIO NS: ${domain}${NC}"
+            echo -e "${GREEN}SLOW DNS INSTALADO E ATIVO${NC}"
+        else
+            echo -e "${RED}Configuração criada, mas o serviço não ficou ativo.${NC}"
+            journalctl -u "$SLOWDNS_SERVICE" -n 20 --no-pager 2>/dev/null || true
+        fi
     else
         echo -e "${RED}Falha na instalação do Slow DNS. Consulte: journalctl -u ${SLOWDNS_SERVICE}${NC}"
     fi
@@ -1251,13 +1277,17 @@ slowdns_menu() {
         clear
         show_banner
         echo ""
-        installed=false
-        systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null && installed=true
+		installed=false
+		[ -f "$SLOWDNS_INSTALLER" ] && [ -f "${SLOWDNS_DIR}/slowdns.env" ] && installed=true
         box_top
         box_line "${WHITE}${BOLD}SLOW DNS (DNSTT)${NC}"
         box_mid
-        if [ "$installed" = true ]; then
-            box_line "${AQUA}#ATIVO${NC}"
+		if [ "$installed" = true ]; then
+			if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+				box_line "${AQUA}#ATIVO${NC}"
+			else
+				box_line "${RED}INATIVO${NC}"
+			fi
             box_line "PORTA: $(slowdns_env_value SLOWDNS_UDP_ADDR | sed 's/.*://') e DESTINO: $(slowdns_env_value SLOWDNS_UPSTREAM_ADDR)"
         else
             box_line "${RED}OFF${NC}"
@@ -1266,6 +1296,7 @@ slowdns_menu() {
         box_mid
         box_line "${WHITE}[01]${NC} - EXIBIR INFORMAÇÕES"
         box_line "${WHITE}[02]${NC} - REMOVER SLOW DNS"
+        box_line "${WHITE}[03]${NC} - INICIAR / REINICIAR SERVIÇO"
         box_line "${WHITE}[00]${NC} - VOLTAR"
         box_bottom
         echo ""
@@ -1278,6 +1309,7 @@ slowdns_menu() {
             case "$action" in
                 01|1) slowdns_info ;;
                 02|2) slowdns_remove ;;
+                03|3) slowdns_start; read -r -p "Pressione Enter para continuar..." _ ;;
                 00|0|"") return ;;
             esac
         fi
