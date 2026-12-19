@@ -1189,6 +1189,14 @@ slowdns_info() {
     read -r -p "Pressione Enter para voltar..." _
 }
 
+slowdns_listener_active() {
+    local addr port
+    addr="$(slowdns_env_value SLOWDNS_UDP_ADDR)"
+    port="${addr##*:}"
+    [ -n "$port" ] || return 1
+    ss -H -lun "sport = :${port}" 2>/dev/null | grep -q .
+}
+
 slowdns_start() {
     if [ ! -f "$SLOWDNS_INSTALLER" ] || [ ! -f "${SLOWDNS_DIR}/slowdns.env" ]; then
         echo -e "${YELLOW}O Slow DNS ainda não foi configurado.${NC}"
@@ -1197,6 +1205,14 @@ slowdns_start() {
     echo -e "${AQUA}Iniciando/reiniciando o serviço Slow DNS...${NC}"
     if bash "$SLOWDNS_INSTALLER" install && systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
         echo -e "${GREEN}Slow DNS está ATIVO.${NC}"
+        local port
+        port="$(slowdns_env_value SLOWDNS_UDP_ADDR)"
+        port="${port##*:}"
+        if ! slowdns_listener_active; then
+            echo -e "${RED}O serviço está ativo, mas não há listener UDP em ${port}.${NC}"
+            journalctl -u "$SLOWDNS_SERVICE" -n 20 --no-pager 2>/dev/null || true
+            return 1
+        fi
         return 0
     fi
     echo -e "${RED}O Slow DNS não conseguiu iniciar.${NC}"
@@ -1237,7 +1253,7 @@ slowdns_install() {
 	echo ""
 	echo -e "${AQUA}AGUARDE - INSTALANDO SLOW DNS${NC}"
     if printf 'auto\n%s\n%s\n127.0.0.1:%s\n' "$port" "$domain" "$destination" | bash "$SLOWDNS_INSTALLER" install; then
-        if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+        if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null && slowdns_listener_active; then
             echo -e "${GREEN}[✓] PORTA: ${port}${NC}"
             echo -e "${GREEN}[✓] DESTINO: ${destination}${NC}"
             echo -e "${GREEN}[✓] DOMÍNIO NS: ${domain}${NC}"
@@ -1256,15 +1272,24 @@ slowdns_remove() {
     clear
     show_banner
     echo ""
-    if [ ! -f "$SLOWDNS_INSTALLER" ] || [ ! -f "$SYSTEMD_DIR/$SLOWDNS_SERVICE" ]; then
+    if [ ! -e "$SLOWDNS_DIR" ] && [ ! -e "$SYSTEMD_DIR/$SLOWDNS_SERVICE" ]; then
         echo -e "${YELLOW}O Slow DNS não está instalado.${NC}"
     else
         read -r -p "Remover o serviço Slow DNS agora? [s/n]: " answer
         if [[ "$answer" =~ ^[sS]$ ]]; then
-            if bash "$SLOWDNS_INSTALLER" uninstall; then
-                echo -e "${GREEN}SLOW DNS REMOVIDO${NC}"
+            # O instalador oficial preserva as chaves para reinstalação. No
+            # menu, "remover" significa apagar também essa instalação.
+            systemctl stop "$SLOWDNS_SERVICE" >/dev/null 2>&1 || true
+            systemctl disable "$SLOWDNS_SERVICE" >/dev/null 2>&1 || true
+            rm -f -- "${SYSTEMD_DIR}/${SLOWDNS_SERVICE}"
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            systemctl reset-failed "$SLOWDNS_SERVICE" >/dev/null 2>&1 || true
+            rm -rf -- "$SLOWDNS_DIR"
+            if [ ! -e "${SYSTEMD_DIR}/${SLOWDNS_SERVICE}" ] &&
+                ! systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+                echo -e "${GREEN}SLOW DNS, chaves e configuração removidos.${NC}"
             else
-                echo -e "${RED}Não foi possível remover o Slow DNS.${NC}"
+                echo -e "${RED}O serviço Slow DNS ainda está presente; verifique systemctl status ${SLOWDNS_SERVICE}.${NC}"
             fi
         fi
     fi

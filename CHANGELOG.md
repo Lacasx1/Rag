@@ -1,5 +1,11 @@
 # Mpro - Changelog
 
+## Correção de conexão e remoção completa do Slow DNS
+
+### Corrigido
+- O início/reinício agora verifica se o processo está realmente escutando na porta UDP configurada, além de mostrar o journal quando o serviço falha ou fica sem listener.
+- A opção 02 agora para, desabilita e remove diretamente `slowdns.service`, apaga o diretório do Slow DNS, as chaves, a configuração e o binário, em vez de deixar a instalação preservada pelo desinstalador oficial.
+
 ## Correção de diagnóstico do Slow DNS
 
 ### Corrigido
