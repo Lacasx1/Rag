@@ -1233,13 +1233,22 @@ slowdns_start() {
 }
 
 slowdns_install() {
-    local port destination domain answer
+    local port destination domain answer saved_udp saved_upstream
     if ! slowdns_prepare_files; then
         read -r -p "Pressione Enter para voltar..." _
         return 1
     fi
     if [ -f "${SLOWDNS_DIR}/slowdns.env" ]; then
         echo -e "${YELLOW}Slow DNS já possui configuração salva.${NC}"
+		saved_udp="$(slowdns_env_value SLOWDNS_UDP_ADDR)"
+		saved_upstream="$(slowdns_env_value SLOWDNS_UPSTREAM_ADDR)"
+		if [ "$saved_udp" = ":5300" ] && [ "$saved_upstream" = "127.0.0.1:53" ]; then
+			echo -e "${YELLOW}Configuração antiga detectada; migrando para UDP 53 e SSH 127.0.0.1:22.${NC}"
+			sed -i \
+				-e 's/^SLOWDNS_UDP_ADDR=".*"$/SLOWDNS_UDP_ADDR=":53"/' \
+				-e 's/^SLOWDNS_UPSTREAM_ADDR=".*"$/SLOWDNS_UPSTREAM_ADDR="127.0.0.1:22"/' \
+				"${SLOWDNS_DIR}/slowdns.env"
+		fi
 		echo "Reiniciando com a configuração salva e o pacote atualizado..."
 		slowdns_start || true
         read -r -p "Pressione Enter para continuar..." _
