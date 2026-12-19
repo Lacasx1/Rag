@@ -1238,8 +1238,11 @@ slowdns_install() {
         read -r -p "Pressione Enter para continuar..." _
         return 0
     fi
-    read -r -p "PORTA SLOW DNS [5300]: " port
-    port="${port:-5300}"
+    # O pacote fornecido e o cliente HTTP Custom usam UDP 53 como padrão.
+    # A porta pode ser alterada, mas não deve ser trocada automaticamente por
+    # uma porta alta, pois isso faz o cliente tentar conectar no endpoint errado.
+    read -r -p "PORTA SLOW DNS [53]: " port
+    port="${port:-53}"
     [[ "$port" =~ ^[0-9]+$ ]] && (( port >= 1 && port <= 65535 )) || {
         echo -e "${RED}Porta inválida.${NC}"; read -r -p "Pressione Enter..." _; return 1;
     }
