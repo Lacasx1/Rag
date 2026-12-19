@@ -8,6 +8,7 @@
 - A porta padrão voltou para UDP `53`, conforme o pacote fornecido e o fluxo esperado pelo HTTP Custom; a porta de destino SSH continua sendo configurada separadamente.
 - Integrado o novo pacote Slow DNS específico para HTTP Custom, com tipos `TXT`, `NULL`, `ST`, `FT`, `RX` e `VX` em modo automático.
 - O menu grava a versão do pacote e atualiza automaticamente binários antigos quando o usuário instala ou reinicia pelo submenu.
+- A opção 03 do menu principal agora mostra `SLOWDNS:53/UDP` quando ativo e permite reiniciar somente o serviço Slow DNS, sem afetar as portas TCP.
 
 ## Correção de diagnóstico do Slow DNS
 

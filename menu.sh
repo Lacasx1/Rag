@@ -365,6 +365,12 @@ show_active_ports() {
     if [ "$HCR_ACTIVE" = true ]; then
         ports_str="${ports_str}${ports_str:+ }${AQUA}HCR:${HCR_PORT}${NC}"
     fi
+    if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+        local SLOWDNS_PORT
+        SLOWDNS_PORT="$(slowdns_env_value SLOWDNS_UDP_ADDR)"
+        SLOWDNS_PORT="${SLOWDNS_PORT##*:}"
+        ports_str="${ports_str}${ports_str:+ }${AQUA}SLOWDNS:${SLOWDNS_PORT:-53}/UDP${NC}"
+    fi
     if [ -z "$ports_str" ]; then
         ports_str="${RED}$( [[ "$LANGUAGE" == "en" ]] && echo none || [[ "$LANGUAGE" == "es" ]] && echo ninguno || echo nenhuma )${NC}"
     fi
@@ -1976,6 +1982,13 @@ restart_port() {
         if systemctl is-active --quiet "$HCR_SERVICE" 2>/dev/null; then
             ACTIVE_SERVICES+=("$HCR_SERVICE")
             ACTIVE_LABELS+=("HCR (${HCR_PORT})")
+        fi
+        if systemctl is-active --quiet "$SLOWDNS_SERVICE" 2>/dev/null; then
+            local SLOWDNS_PORT
+            SLOWDNS_PORT="$(slowdns_env_value SLOWDNS_UDP_ADDR)"
+            SLOWDNS_PORT="${SLOWDNS_PORT##*:}"
+            ACTIVE_SERVICES+=("$SLOWDNS_SERVICE")
+            ACTIVE_LABELS+=("SLOW DNS (UDP ${SLOWDNS_PORT:-53})")
         fi
 
         clear
