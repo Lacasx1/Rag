@@ -63,7 +63,12 @@ O submenu de configuração de portas contém:
 [01] - ABRIR PORTA
 [02] - HCR ABRIR PORTA (8880 / PLAIN)
 [03] - HCR INSTALAR / ATUALIZAR SERVIDOR
+[04] - SLOW DNS (DNSTT)
 ```
+
+### Opção 04 — Slow DNS (DNSTT)
+
+A opção **[04] SLOW DNS (DNSTT)** instala o pacote `slowdns-linux-amd64.tar.gz` fornecido no diretório `assets`, gera automaticamente o par de chaves e cria o serviço `slowdns.service`. Na primeira instalação, o menu solicita a porta UDP do Slow DNS (padrão `5300`), a porta de destino local (padrão `22`) e o domínio NS. O destino é configurado como `127.0.0.1:<porta>`. Depois da instalação, o submenu mostra o status **ATIVO**, permite exibir o domínio, as portas e a chave pública em `server.pub`, ou remover o serviço sem apagar as chaves e a configuração salvas. O domínio NS deve apontar para o VPS e a porta UDP escolhida deve estar liberada no firewall do provedor.
 
 ### Opção 04 - xHTTP SplitHTTP (Porta 443)
 

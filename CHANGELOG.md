@@ -1,5 +1,13 @@
 # Mpro - Changelog
 
+## Slow DNS (DNSTT) na opção 1
+
+### Adicionado
+- Nova opção **[04] SLOW DNS (DNSTT)** no submenu de configuração de portas.
+- O menu baixa e valida o pacote `slowdns-linux-amd64.tar.gz` por SHA-256, executa o instalador oficial e cria o serviço `slowdns.service`.
+- Instalação guiada com porta UDP, porta de destino e domínio NS; geração automática de `server.key` e `server.pub`.
+- Submenu pós-instalação com status ativo, exibição do domínio/portas/chave pública e remoção do serviço.
+
 ## Integração XHTTP HTTP/2 e persistência BHTTP
 
 ### Adicionado
